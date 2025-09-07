@@ -1,0 +1,175 @@
+{
+	"info": {
+		"_postman_id": "b8b8b8b8-b8b8-b8b8-b8b8-b8b8b8b8b8b8",
+		"name": "Storage Service",
+		"description": "# Storage Service (S3-Mini)\n\n## Descripción\nStorage Service es una API REST inspirada en Amazon S3, diseñada para proporcionar un servicio de almacenamiento de archivos simple y eficiente. Esta implementación local permite gestionar archivos sin necesidad de servicios en la nube, ideal para uso interno.\n\n⚠️ **IMPORTANTE**: No se deben subir archivos que contengan datos sensibles que se consideren privados o de confidencialidad por ejemplo el numero de tarjeta de credito.\n\n## Sistema de Carpetas\nEl servicio permite organizar los archivos en diferentes carpetas según su propósito:\n\n- `/clearing`: Archivos relacionados con clearing\n- `/cierre`: Documentos de cierre\n- `/facturacion`: Facturas y documentos relacionados\n- `/puntos`: Archivos del sistema de puntos\n- `/emisor`: Documentos de emisores\n- `/entidad`: Archivos de entidades\n- `/comercios`: Documentos de comercios\n- `/asientos`: Asientos contables\n\n## Formato de Nombres\nLos archivos se guardan con el siguiente formato:\n`archivo_YYYYMMDD_HHMMSS_SSS.extension`\n\nDonde:\n- YYYY: año\n- MM: mes\n- DD: día\n- HH: hora\n- MM: minutos\n- SS: segundos\n- SSS: milisegundos\n\n## Implementación en JavaScript (Axios)\n\n```javascript\n// Instalación: npm install axios\nconst axios = require('axios');\nconst FormData = require('form-data');\nconst fs = require('fs');\n\nconst baseUrl = 'http://localhost:3000/simple-storage-service/api/files';\n\n// Subir archivo a una carpeta específica\nasync function uploadFile(folder, filePath) {\n  const formData = new FormData();\n  formData.append('file', fs.createReadStream(filePath));\n\n  try {\n    const response = await axios.post(`${baseUrl}/upload/${folder}`, formData, {\n      headers: {\n        ...formData.getHeaders()\n      }\n    });\n    console.log('Archivo subido:', response.data);\n  } catch (error) {\n    console.error('Error al subir:', error);\n  }\n}\n\n// Ver archivo de una carpeta específica\nasync function viewFile(folder, filename) {\n  try {\n    const response = await axios.get(`${baseUrl}/view/${folder}/${filename}`, {\n      responseType: 'arraybuffer'\n    });\n    console.log('Archivo recibido:', response.headers['content-type']);\n    return response.data;\n  } catch (error) {\n    console.error('Error al ver:', error);\n  }\n}\n\n// Descargar archivo de una carpeta específica\nasync function downloadFile(folder, filename) {\n  try {\n    const response = await axios.get(`${baseUrl}/download/${folder}/${filename}`, {\n      responseType: 'stream'\n    });\n    response.data.pipe(fs.createWriteStream(`./${filename}`));\n  } catch (error) {\n    console.error('Error al descargar:', error);\n  }\n}\n\n// Eliminar archivo de una carpeta específica\nasync function deleteFile(folder, filename) {\n  try {\n    const response = await axios.delete(`${baseUrl}/delete/${folder}/${filename}`);\n    console.log('Archivo eliminado:', response.data);\n  } catch (error) {\n    console.error('Error al eliminar:', error);\n  }\n}\n\n// Ejemplos de uso\nasync function ejemplos() {\n  // Subir archivos a diferentes carpetas\n  await uploadFile('facturacion', './factura.pdf');\n  await uploadFile('clearing', './clearing.xlsx');\n  await uploadFile('comercios', './comercio.jpg');\n\n  // Ver archivo\n  await viewFile('facturacion', 'factura_20250107_123456_789.pdf');\n\n  // Descargar archivo\n  await downloadFile('clearing', 'clearing_20250107_123456_789.xlsx');\n\n  // Eliminar archivo\n  await deleteFile('comercios', 'comercio_20250107_123456_789.jpg');\n}\n```\n\n## Implementación en Java (OkHttp)\n\n```java\n// Agregar a pom.xml:\n// <dependency>\n//     <groupId>com.squareup.okhttp3</groupId>\n//     <artifactId>okhttp</artifactId>\n//     <version>4.9.1</version>\n// </dependency>\n\nimport okhttp3.*;\nimport java.io.File;\nimport java.io.FileOutputStream;\nimport java.io.IOException;\n\npublic class StorageServiceClient {\n    private final OkHttpClient client = new OkHttpClient();\n    private final String baseUrl = \"http://localhost:3000/simple-storage-service/api/files\";\n\n    // Subir archivo a una carpeta específica\n    public void uploadFile(String folder, File file) throws IOException {\n        RequestBody requestBody = new MultipartBody.Builder()\n            .setType(MultipartBody.FORM)\n            .addFormDataPart(\"file\", file.getName(),\n                RequestBody.create(file, MediaType.parse(\"application/octet-stream\")))\n            .build();\n\n        Request request = new Request.Builder()\n            .url(baseUrl + \"/upload/\" + folder)\n            .post(requestBody)\n            .build();\n\n        try (Response response = client.newCall(request).execute()) {\n            if (!response.isSuccessful()) throw new IOException(\"Error: \" + response);\n            System.out.println(\"Archivo subido: \" + response.body().string());\n        }\n    }\n\n    // Ver archivo de una carpeta específica\n    public byte[] viewFile(String folder, String filename) throws IOException {\n        Request request = new Request.Builder()\n            .url(baseUrl + \"/view/\" + folder + \"/\" + filename)\n            .build();\n\n        try (Response response = client.newCall(request).execute()) {\n            if (!response.isSuccessful()) throw new IOException(\"Error: \" + response);\n            return response.body().bytes();\n        }\n    }\n\n    // Descargar archivo de una carpeta específica\n    public void downloadFile(String folder, String filename) throws IOException {\n        Request request = new Request.Builder()\n            .url(baseUrl + \"/download/\" + folder + \"/\" + filename)\n            .build();\n\n        try (Response response = client.newCall(request).execute()) {\n            if (!response.isSuccessful()) throw new IOException(\"Error: \" + response);\n            \n            File downloadedFile = new File(\"./\" + filename);\n            try (FileOutputStream fos = new FileOutputStream(downloadedFile)) {\n                fos.write(response.body().bytes());\n            }\n            System.out.println(\"Archivo descargado: \" + downloadedFile.getAbsolutePath());\n        }\n    }\n\n    // Eliminar archivo de una carpeta específica\n    public void deleteFile(String folder, String filename) throws IOException {\n        Request request = new Request.Builder()\n            .url(baseUrl + \"/delete/\" + folder + \"/\" + filename)\n            .delete()\n            .build();\n\n        try (Response response = client.newCall(request).execute()) {\n            if (!response.isSuccessful()) throw new IOException(\"Error: \" + response);\n            System.out.println(\"Archivo eliminado: \" + response.body().string());\n        }\n    }\n\n    // Ejemplo de uso\n    public static void main(String[] args) {\n        StorageServiceClient client = new StorageServiceClient();\n        try {\n            // Subir archivos a diferentes carpetas\n            client.uploadFile(\"facturacion\", new File(\"./factura.pdf\"));\n            client.uploadFile(\"clearing\", new File(\"./clearing.xlsx\"));\n            client.uploadFile(\"comercios\", new File(\"./comercio.jpg\"));\n\n            // Ver archivo\n            byte[] fileContent = client.viewFile(\"facturacion\", \"factura_20250107_123456_789.pdf\");\n            System.out.println(\"Tamaño del archivo: \" + fileContent.length + \" bytes\");\n\n            // Descargar archivo\n            client.downloadFile(\"clearing\", \"clearing_20250107_123456_789.xlsx\");\n\n            // Eliminar archivo\n            client.deleteFile(\"comercios\", \"comercio_20250107_123456_789.jpg\");\n        } catch (IOException e) {\n            e.printStackTrace();\n        }\n    }\n}\n```",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Upload File",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "file",
+							"type": "file",
+							"src": "/path/to/your/file.png",
+							"description": "Archivo a subir. Asegúrese de no incluir información sensible."
+						}
+					]
+				},
+				"url": {
+					"raw": "http://localhost:3000/simple-storage-service/api/files/upload/:folder",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"simple-storage-service",
+						"api",
+						"files",
+						"upload",
+						":folder"
+					],
+					"variable": [
+						{
+							"key": "folder",
+							"value": "facturacion",
+							"description": "Nombre de la carpeta donde se guardará el archivo (ej: facturacion, clearing, comercios)"
+						}
+					]
+				},
+				"description": "Sube un archivo a una carpeta específica.\n\n## Carpetas Disponibles\n- clearing\n- cierre\n- facturacion\n- puntos\n- emisor\n- entidad\n- comercios\n- asientos\n\n## Respuesta\n```json\n{\n    \"path\": \"folder/archivo_20250107_123456_789.extension\"\n}\n```"
+			}
+		},
+		{
+			"name": "View File",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/simple-storage-service/api/files/view/:folder/:filename",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"simple-storage-service",
+						"api",
+						"files",
+						"view",
+						":folder",
+						":filename"
+					],
+					"variable": [
+						{
+							"key": "folder",
+							"value": "facturacion",
+							"description": "Carpeta donde se encuentra el archivo"
+						},
+						{
+							"key": "filename",
+							"value": "archivo_20250107_123456_789.pdf",
+							"description": "Nombre del archivo a visualizar"
+						}
+					]
+				},
+				"description": "Visualiza un archivo directamente en el navegador.\n\nEl archivo se mostrará en el navegador si es un formato compatible (imágenes, PDF, etc.). Para otros formatos, se descargará automáticamente."
+			}
+		},
+		{
+			"name": "Download File",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/simple-storage-service/api/files/download/:folder/:filename",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"simple-storage-service",
+						"api",
+						"files",
+						"download",
+						":folder",
+						":filename"
+					],
+					"variable": [
+						{
+							"key": "folder",
+							"value": "facturacion",
+							"description": "Carpeta donde se encuentra el archivo"
+						},
+						{
+							"key": "filename",
+							"value": "archivo_20250107_123456_789.pdf",
+							"description": "Nombre del archivo a descargar"
+						}
+					]
+				},
+				"description": "Descarga un archivo del servidor.\n\nEl archivo se descargará con su nombre original y tipo MIME correcto."
+			}
+		},
+		{
+			"name": "Delete File",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/simple-storage-service/api/files/delete/:folder/:filename",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"simple-storage-service",
+						"api",
+						"files",
+						"delete",
+						":folder",
+						":filename"
+					],
+					"variable": [
+						{
+							"key": "folder",
+							"value": "facturacion",
+							"description": "Carpeta donde se encuentra el archivo"
+						},
+						{
+							"key": "filename",
+							"value": "archivo_20250107_123456_789.pdf",
+							"description": "Nombre del archivo a eliminar"
+						}
+					]
+				},
+				"description": "Elimina un archivo del servidor.\n\n⚠️ **ADVERTENCIA**: Esta operación es irreversible. El archivo se eliminará permanentemente."
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000"
+		},
+		{
+			"key": "folder",
+			"value": "facturacion",
+			"description": "Carpeta por defecto para los ejemplos"
+		},
+		{
+			"key": "filename",
+			"value": "archivo_20250107_123456_789.pdf",
+			"description": "Nombre de archivo de ejemplo"
+		}
+	]
+}
